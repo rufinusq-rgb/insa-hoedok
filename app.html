@@ -1733,6 +1733,16 @@ async function loadRounds(){
     (R.qspans||[]).forEach(sp=>{M.qspans=M.qspans||[];M.qspans.push({...sp,q:sp.qr?QR(sp.q,sp.qr):Q(sp.q),p:sp.p+off})});
     M.rounds.push({key:rk,title:R.title,part,range:R.range,exam:R.exam,start:off,n:R.pages.length});
     off+=R.pages.length});
+  /* 쪽지시험 추가 파일(data/quiz/<id>.json): 교재 묶음을 다시 넣지 않고 쪽지 문항·빈칸·답 범위만 더한다.
+     자기 문항 번호 = qbase + 번호, 기존 편 쪽지 문항에 거는 빈칸은 qr:'r02' 등. 빈칸 id는 편 접두어 + 파일 안 id(예 r03:q07-001). */
+  try{const PT=window.INSA&&INSA.Content.patches?await INSA.Content.patches():[];const RO={};M.rounds.forEach(r=>RO[r.key]=r);
+    const QR0=(q,qr)=>typeof q!=='number'?q:qr===LEG?q:parseInt(qr.slice(1),10)*1000+q;
+    for(const pid of PT){let X=null;try{const x=await fetch('data/quiz/'+pid+'.json');if(x.ok)X=await x.json()}catch(e){}
+      if(!X||typeof X.qbase!=='number')continue;const QP=(q,qr)=>typeof q!=='number'?q:qr?QR0(q,qr):X.qbase+q;
+      if(X.quiz&&X.quiz.items){M.quiz=M.quiz||{title:X.quiz.title,items:[]};X.quiz.items.forEach(it=>M.quiz.items.push({...it,q:X.qbase+it.q,no:it.q,part:X.quiz.part||X.quiz.title,qt:X.quiz.title,key:'p:'+pid+':'+it.q,dir:'quiz/'+pid+'/'}))}
+      for(const b of X.blanks||[]){const r=RO[b.rk];if(!r)continue;M.blanks.push({...b,id:(b.rk===LEG?'':b.rk+':')+b.id,p:b.p+r.start,q:QP(b.q,b.qr)})}
+      for(const sp of X.qspans||[]){const r=RO[sp.rk];if(!r)continue;M.qspans=M.qspans||[];M.qspans.push({...sp,p:sp.p+r.start,q:QP(sp.q,sp.qr)})}}
+  }catch(e){console.warn('patches',e)}
   const f=M.rounds[0],l=M.rounds[M.rounds.length-1];
   M.title=M.rounds.length>1?f.part+'~'+l.part:f.title;if(M.quiz&&M.rounds.length>1)M.quiz.title='쪽지시험';
   M.range=M.rounds.map(r=>r.title+': '+r.range).join(' / ');

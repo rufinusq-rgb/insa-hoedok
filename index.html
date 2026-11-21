@@ -63,7 +63,7 @@ button:disabled{opacity:.45;cursor:default}
 <script src="js/core.js"></script>
 <script>
 'use strict';
-const {CFG, Local, Content, Drive, Sync, lastWrite} = INSA;
+const {CFG, Local, Content, Drive, Sync, Patches, lastWrite} = INSA;
 const $ = s => document.querySelector(s);
 const log = t => { $('#log').textContent += t + '\n'; };
 let pendingBackup = null, busy = false;
@@ -105,6 +105,10 @@ async function refreshContent(){
     }
     box.append(row);
   }
+  const pts = await Content.patches();
+  if(pts.length){ const row = document.createElement('div'); row.className = 'row';
+    const on = pts.filter(id => driveFiles.find(f => f.name === Patches.file(id))).length;
+    row.innerHTML = '<div><b>쪽지시험 추가</b> <span class="note">' + pts.length + '개 기기에 있음' + (Drive.token() ? ' · 드라이브 보관 ' + on + '개' : '') + '</span></div>'; box.append(row); }
   setSt('#ctSt', allOk ? '준비됨' : usable ? '일부만 있음' : '넣어야 함', allOk ? 'ok' : 'warn');
   refreshContent.missing = !allOk && usable > 0;
   return usable > 0;
@@ -184,7 +188,9 @@ $('#zipIn').addEventListener('change', async e => {
   log(f.name + ' 여는 중…'); busy = true; $('#go').disabled = true;
   try{
     const res = await Content.importZip(f, (a, b) => prog(a, b)); prog(0, 0);
-    log('교재 넣기 완료: ' + res.rounds.join(', '));
+    if(res.rounds.length) log('교재 넣기 완료: ' + res.rounds.join(', '));
+    if(res.patches.length){ log('쪽지시험 넣기 완료: ' + res.patches.join(', ') + ' (교재와 기록은 그대로입니다)');
+      if(Drive.token()){ try{ const s = await Patches.sync(log); if(s.up) log('쪽지시험 드라이브 보관 완료'); }catch(e){ log('쪽지시험 드라이브 보관 실패: ' + e.message); } } }
     if(res.backup) pendingBackup = res.backup;
     for(const rk of res.rounds){ const r = CFG.ROUNDS.find(x => x.key === rk); if(r) r._blob = f; }
     busy = false; await refreshAll();   // 기록 넣기 버튼을 먼저 보여 준다
@@ -205,6 +211,7 @@ async function afterConnect(){
     if(r.action === 'pulled'){ log('드라이브에 더 새 기록이 있어서 받아 왔습니다.'); if(r.merged){ await Sync.push(); log('이 기기 메모를 합쳐서 드라이브에 저장했습니다.'); } }
     else if(r.action === 'push'){ await Sync.push(); log('이 기기 기록을 드라이브에 저장했습니다.'); }
   }catch(e){ log('기록 확인 실패: ' + e.message); }
+  try{ const s = await Patches.sync(log); if(s.down) log('다른 기기에서 넣은 쪽지시험 ' + s.down + '개를 받아 왔습니다.'); }catch(e){ log('쪽지시험 확인 실패: ' + e.message); }
   await refreshAll();
   await backfillPkgs();
 }
@@ -224,6 +231,7 @@ $('#go').addEventListener('click', async () => {
   // 매일 쓸 때: 교재가 있고 드라이브 연결이 살아 있으면 최신 기록만 확인하고 바로 연다
   if(c && d && !pendingBackup && !location.hash.includes('stay')){
     try{ const r = await Sync.pull(); if(r.action === 'push' || r.merged) await Sync.push(); }catch(e){ log('기록 확인 실패: ' + e.message); return; }
+    try{ await Patches.sync(); }catch(e){ console.warn('patches', e); }
     location.replace('app.html');
     return;
   }

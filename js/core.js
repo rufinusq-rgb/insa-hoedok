@@ -95,9 +95,10 @@ const Content = {
   async importZip(blob, onProg){
     const zip = await JSZip.loadAsync(blob);
     const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
-    const rounds = new Set(); let backup = null;
-    for(const n of names){ const m = n.match(/^data\/(r\d+)\.json$/); if(m) rounds.add(m[1]); }
-    if(!rounds.size) throw new Error('교재 묶음이 아닙니다 (data/rNN.json 이 없습니다)');
+    const rounds = new Set(), patches = new Set(); let backup = null;
+    for(const n of names){ const m = n.match(/^data\/(r\d+)\.json$/); if(m) rounds.add(m[1]);
+      const q = n.match(/^data\/quiz\/([A-Za-z0-9_-]+)\.json$/); if(q) patches.add(q[1]); }
+    if(!rounds.size && !patches.size) throw new Error('교재 묶음이나 쪽지시험 파일이 아닙니다 (data/rNN.json, data/quiz/…json 이 없습니다)');
     const c = await caches.open(CFG.CONTENT_CACHE);
     let i = 0;
     for(const n of names){
@@ -111,7 +112,23 @@ const Content = {
       if(onProg && i % 10 === 0) onProg(i, names.length);
     }
     if(onProg) onProg(names.length, names.length);
-    return {rounds:[...rounds], backup};
+    return {rounds:[...rounds], patches:[...patches], backup};
+  },
+  // 기기에 들어 있는 쪽지시험 추가 파일 id들 (data/quiz/<id>.json)
+  async patches(){
+    const c = await caches.open(CFG.CONTENT_CACHE); const out = [];
+    for(const req of await c.keys()){ if(!req.url.startsWith(BASE)) continue;
+      const m = decodeURIComponent(req.url.slice(BASE.length)).match(/^data\/quiz\/([A-Za-z0-9_-]+)\.json$/); if(m) out.push(m[1]); }
+    return out.sort();
+  },
+  async exportPatch(id){
+    const c = await caches.open(CFG.CONTENT_CACHE); const zip = new JSZip(); let n = 0;
+    for(const req of await c.keys()){ if(!req.url.startsWith(BASE)) continue;
+      const path = decodeURIComponent(req.url.slice(BASE.length));
+      if(!(path === 'data/quiz/' + id + '.json' || path.startsWith('quiz/' + id + '/'))) continue;
+      const res = await c.match(req); if(!res) continue; zip.file(path, await res.arrayBuffer()); n++; }
+    if(!n) throw new Error('기기에 이 쪽지시험 파일이 없습니다');
+    return zip.generateAsync({type:'blob', compression:'STORE'});
   },
   // 기기에 들어 있는 한 편을 다시 zip으로 묶는다(드라이브 보관용). 기록은 들어가지 않는다.
   async exportZip(rk){
@@ -340,6 +357,23 @@ const Images = {
   }
 };
 
-window.INSA = {CFG, Local, Content, Drive, Sync, Images, stamp, lastWrite, mergeNote};
+/* ---------- 쪽지시험 추가 파일 ↔ 드라이브 ----------
+   교재 묶음을 다시 넣지 않고 쪽지시험(문제·해설 그림, 빈칸, 답 범위)만 더하는 작은 zip. 드라이브에는 「쪽지_<id>.zip」.
+   기기에만 있으면 올리고, 드라이브에만 있으면 받아서 넣는다. 지우지 않는다. */
+const Patches = {
+  file: id => '쪽지_' + id + '.zip',
+  async sync(log){
+    const r = {up:0, down:0};
+    if(!Drive.token()) return r;
+    const files = await Drive.list('쪽지_'); const local = await Content.patches();
+    for(const id of local) if(!files.find(f => f.name === Patches.file(id))){
+      try{ await Drive.saveBlob(Patches.file(id), await Content.exportPatch(id), 'application/zip'); r.up++; }catch(e){ if(log) log('쪽지시험 ' + id + ' 보관 실패: ' + e.message); } }
+    for(const f of files){ const id = f.name.slice(3, -4); if(local.includes(id) || !/^[A-Za-z0-9_-]+$/.test(id)) continue;
+      try{ await Content.importZip(await Drive.readBlob(f.id)); r.down++; }catch(e){ if(log) log('쪽지시험 ' + id + ' 받기 실패: ' + e.message); } }
+    return r;
+  }
+};
+
+window.INSA = {CFG, Local, Content, Drive, Sync, Images, Patches, stamp, lastWrite, mergeNote};
 window.INSA_ROUNDS = CFG.ROUNDS.map(r => r.key);
 })();
