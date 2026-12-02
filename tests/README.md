@@ -16,3 +16,4 @@
 - dm_kind_test.py: 두문자 두 종류(강사/내 두문자 own:1). 만들기 버튼 둘, 종류 바꾸기, 새로고침 뒤 유지, 내 두문자만 4개 지워도 드라이브 저장 멈춤.
 - img_sync_test.py: 바꿔 넣은 교재 그림의 드라이브 보관·받아 오기, 그림이 없는 기기에서 원래 그림 + 목차 띠(가짜 드라이브). test_r05rec.zip 필요.
 - patch_test.py: 쪽지시험 추가 파일 넣기(교재·기록·바꾼 그림 그대로), 기존 편 문항에 거는 빈칸(qr), 드라이브 보관·다른 기기 받기. 필요: test_r05rec.zip, 쪽지_qtest.zip(tests/mkpatch_test.py로 만듦).
+- unit_select_test.py: 빈칸 단원 고르기(장 단위, 편 체크). 먼저 `python3 tests/mk_unit_test_zip.py`로 가짜 1·2편 묶음(/home/claude/test/unit_r01.zip, unit_r02.zip)을 만든다. 고른 장 빈칸만 가려지고 차례로 열림, 범위 밖은 열린 채, 맞음·틀림 개수, 새로고침 뒤 고른 장 유지, 빈칸 기록(add·ov) 그대로.
