@@ -630,7 +630,7 @@ function renderPage(i){
       b.r.forEach((r,k)=>{
         if(R){ov.append(rvBox('blanks',b,r,k,'빈칸'+(b.chk?' · 확인 필요':''),b.chk?'chk':''));return}
         const out=!inUnit(b),op=opened.has(b.id)||out,res=U.res[b.id];
-        const e=boxEl(r,'bl'+(b.mine?' mine':' core')+(op?' open'+(res&&res.lastT===sessionT(b.id)?' '+res.last:''):''),{title:op?'':'눌러서 정답 보기',onclick:ev=>{ev.stopPropagation();if(MKB){if(Date.now()-MKLP<800)return;if(MKB==='dm')return;if((MKB==='mine'&&b.mine)||(MKB==='core'&&!b.mine))mkDelete(b);else toast(b.mine?'분홍 내 빈칸입니다. 「＋빈칸」을 켜고 누르면 지워집니다':'핵심 빈칸입니다. 「＋핵심」을 켜고 누르면 지워집니다');return}if(out){toast('고른 단원 밖 빈칸입니다');return}if(!opened.has(b.id)){opened.add(b.id);BULK.delete(b.id)}else{opened.delete(b.id);BULK.delete(b.id)}renderPage(i);updateSub()}});
+        const e=boxEl(r,'bl'+(b.mine?' mine':' core')+(op?' open'+(res&&res.lastT===sessionT(b.id)?' '+res.last:''):''),{title:op?'':'눌러서 정답 보기',onclick:ev=>{ev.stopPropagation();if(MKB){if(Date.now()-MKLP<800)return;if(MKB==='dm')return;if((MKB==='mine'&&b.mine)||(MKB==='core'&&!b.mine))mkDelete(b);else toast(b.mine?'분홍 내 빈칸입니다. 「＋빈칸」을 켜고 누르면 지워집니다':'핵심 빈칸입니다. 「＋핵심」을 켜고 누르면 지워집니다');return}if(out){toast(U.bunitK==='core'&&U.bunit.includes(chOf(b))?'핵심 빈칸만 푸는 중입니다':'고른 단원 밖 빈칸입니다');return}if(!opened.has(b.id)){opened.add(b.id);BULK.delete(b.id)}else{opened.delete(b.id);BULK.delete(b.id)}renderPage(i);updateSub()}});
         ov.append(e);
         if(op&&!out&&k===b.r.length-1&&!BULK.has(b.id)){
           const j=el('div',{class:'judge',style:`top:${pct(r[1]+r[3]/2)}`},
@@ -1166,11 +1166,11 @@ function lineCrop(b){// 빈칸 앞뒤 문맥: 해당 줄 전체 폭
   return [.1,Math.max(0,y0),.8,Math.min(1,y1)-Math.max(0,y0)];
 }
 /* ---------- 단원 고르기(빈칸): 장 단위로 고르고 편 단위로도 체크. 고른 장의 빈칸만 가리고 풀며, 범위 밖 빈칸은 열린 채로 둔다.
-   U.bunit = 고른 장(목차 lv1~2) id 목록. 비었으면 전체. 화면용 설정이라 빈칸 기록(add·ov·res)은 건드리지 않는다. ---------- */
+   U.bunit = 고른 장(목차 lv1~2) id 목록. 비었으면 전체. U.bunitK = 'core'(핵심 빈칸만) / 'all'(모든 빈칸). 화면용 설정이라 빈칸 기록(add·ov·res)은 건드리지 않는다. ---------- */
 let CHM=null,BU_T=0;
 function chOf(b){if(!CHM)CHM=new Map();let c=CHM.get(b.id);if(c===undefined){const h=headBefore(b.p,b.r[0][1],h=>h.lv>=1&&h.lv<=2);c=h?h.id:'-';CHM.set(b.id,c)}return c}
 function unitOn(){return Array.isArray(U.bunit)&&U.bunit.length>0}
-function inUnit(b){return !unitOn()||U.bunit.includes(chOf(b))}
+function inUnit(b){if(!unitOn())return true;if(!U.bunit.includes(chOf(b)))return false;return U.bunitK!=='core'||!b.mine}
 function buGroups(){/* 편(lv0 「…편…」) → 장(lv1~2) */const G=[];let cur=null;
   for(const h of heads()){if(h.lv===0&&/편/.test(h.t)){cur={h,ch:[]};G.push(cur);continue}
     if(h.lv>=1&&h.lv<=2){if(!cur){cur={h:null,ch:[]};G.push(cur)}cur.ch.push({h,bs:[]})}}
@@ -1181,7 +1181,7 @@ function buLabel(){const G=buGroups();const S=new Set(U.bunit);const parts=[];
   for(const g of G){const on=g.ch.filter(c=>S.has(c.h.id));if(!on.length)continue;
     const pn=g.h?(g.h.t.match(/제\s*\d+\s*편/)||[g.h.t])[0].replace(/\s/g,''):'';
     if(on.length===g.ch.length)parts.push(pn+' 전체');else parts.push(pn+' '+on.length+'개 장')}
-  return parts.join(', ')||'고른 장 없음'}
+  return (U.bunitK==='core'?'핵심 · ':'')+(parts.join(', ')||'고른 장 없음')}
 function buStat(){const L=items('blanks').filter(b=>inUnit(b)&&inBQ(b));const left=L.filter(b=>!opened.has(b.id)).length;let o=0,x=0;
   for(const b of L){const r=U.res[b.id];if(r&&r.lastT>=BU_T&&BU_T){if(r.last==='ok')o++;else if(r.last==='ng')x++}}
   return '빈칸 '+L.length+'개 · 남음 '+left+' · 맞음 '+o+' · 틀림 '+x}
@@ -1190,25 +1190,28 @@ function openUnits(){
   const body=el('div',{class:'sb'});const close=sheet('단원 고르기 (빈칸)',body);
   const G=buGroups();const S=new Set(U.bunit||[]);
   const list=el('div',{class:'bulist'});
-  const ng=bs=>bs.filter(b=>U.res[b.id]&&U.res[b.id].last==='ng').length;
+  const ng=bs=>bs.filter(b=>U.res[b.id]&&U.res[b.id].last==='ng').length;const nc=bs=>bs.filter(b=>!b.mine).length;
   const draw=()=>{list.textContent='';
     G.forEach(g=>{if(!g.ch.length)return;const nAll=g.ch.reduce((a,c)=>a+c.bs.length,0);const nOn=g.ch.filter(c=>S.has(c.h.id)).length;
       const pc=el('input',{type:'checkbox',onchange:e=>{g.ch.forEach(c=>e.target.checked?S.add(c.h.id):S.delete(c.h.id));draw()}});pc.checked=nOn===g.ch.length;pc.indeterminate=nOn>0&&nOn<g.ch.length;
-      list.append(el('label',{class:'bup'},pc,el('b',{},g.h?g.h.t:'(편 없음)'),el('span',{class:'n'},'빈칸 '+nAll)));
+      const nCore=g.ch.reduce((a,c)=>a+nc(c.bs),0);list.append(el('label',{class:'bup'},pc,el('b',{},g.h?g.h.t:'(편 없음)'),el('span',{class:'n'},'핵심 '+nCore+' · 전체 '+nAll)));
       g.ch.forEach(c=>{const cb=el('input',{type:'checkbox',onchange:e=>{e.target.checked?S.add(c.h.id):S.delete(c.h.id);draw()}});cb.checked=S.has(c.h.id);
-        const w=ng(c.bs);list.append(el('label',{class:'buc'+(c.bs.length?'':' none')},cb,el('span',{class:'t'},c.h.t),el('span',{class:'n'},c.bs.length?'빈칸 '+c.bs.length+(w?' · 틀림 '+w:''):'빈칸 없음')))})});
-    go.textContent=S.size?'고른 장 빈칸 풀기 ('+G.reduce((a,g)=>a+g.ch.filter(c=>S.has(c.h.id)).reduce((x,c)=>x+c.bs.length,0),0)+'개)':'장을 골라 주세요';go.disabled=!S.size};
-  const go=el('button',{class:'tb primary',onclick:()=>{
-    U.bunit=[...S];saveU();BU_T=Date.now();CHM=null;applyMenu();
+        const w=ng(c.bs);list.append(el('label',{class:'buc'+(c.bs.length?'':' none')},cb,el('span',{class:'t'},c.h.t),el('span',{class:'n'},c.bs.length?'핵심 '+nc(c.bs)+' · 전체 '+c.bs.length+(w?' · 틀림 '+w:''):'빈칸 없음')))})});
+    const sel=G.flatMap(g=>g.ch.filter(c=>S.has(c.h.id))).flatMap(c=>c.bs);
+    goC.textContent=S.size?'핵심 빈칸 풀기 ('+nc(sel)+'개)':'장을 골라 주세요';goC.disabled=!S.size||!nc(sel);
+    go.textContent=S.size?'모든 빈칸 풀기 ('+sel.length+'개)':'장을 골라 주세요';go.disabled=!S.size||!sel.length};
+  const start=K=>{
+    U.bunit=[...S];U.bunitK=K;saveU();BU_T=Date.now();CHM=null;applyMenu();
     const L=blankOrder().filter(b=>inUnit(b)&&inBQ(b));L.forEach(b=>{opened.delete(b.id);BULK.delete(b.id)});LASTB=null;REVPOS=null;
     if(REVSTART)clearStart();
     close();if(!has('blank'))setMode('blank');else{renderAll();updateSub()}
     if(L.length){jumpTo(L[0].p,Math.max(0,L[0].r[0][1]-.25));setTimeout(()=>flashAt(L[0].p,pad(L[0].r[0],.004,.003)),300)}
-    toast('고른 단원 빈칸 '+L.length+'개를 가렸습니다. 「다음 ▶」·스페이스·책 오른쪽 톡으로 차례로 엽니다. 다른 곳 빈칸은 열린 채로 둡니다.',4500)}},'');
-  body.append(el('p',{},'풀 장을 체크하세요. 편 이름을 체크하면 그 편의 장이 모두 체크됩니다. 고른 장의 빈칸만 가려지고, 나머지 빈칸은 열린 채로 둡니다. 내 빈칸·핵심 빈칸 기록은 바뀌지 않습니다.'),
+    toast('고른 단원 '+(K==='core'?'핵심 ':'')+'빈칸 '+L.length+'개를 가렸습니다. 「다음 ▶」·스페이스·책 오른쪽 톡으로 차례로 엽니다. 다른 곳 빈칸은 열린 채로 둡니다.',4500)};
+  const goC=el('button',{class:'tb primary',onclick:()=>start('core')},'');const go=el('button',{class:'tb primary',onclick:()=>start('all')},'');
+  body.append(el('p',{},'풀 장을 체크하고 「핵심 빈칸 풀기」나 「모든 빈칸 풀기」를 누르세요. 편 이름을 체크하면 그 편의 장이 모두 체크됩니다. 고른 장의 빈칸만 가려지고, 나머지 빈칸은 열린 채로 둡니다. 내 빈칸·핵심 빈칸 기록은 바뀌지 않습니다.'),
     el('div',{class:'qrow'},el('button',{class:'chip',onclick:()=>{G.forEach(g=>g.ch.forEach(c=>S.add(c.h.id)));draw()}},'모두 체크'),el('button',{class:'chip',onclick:()=>{S.clear();draw()}},'모두 해제'),
       unitOn()?el('button',{class:'chip',onclick:()=>{U.bunit=[];saveU();applyMenu();close();toast('단원 고르기를 풀었습니다. 모든 빈칸이 대상입니다')}},'단원 고르기 끄기'):''),
-    list,el('div',{class:'qrow',style:'position:sticky;bottom:0;background:var(--panel);padding:8px 0'},go));
+    list,el('div',{class:'qrow',style:'position:sticky;bottom:0;background:var(--panel);padding:8px 0'},goC,go,el('span',{style:'font-size:12px;color:var(--ink-3)'},'핵심 = 보라 빈칸, 모든 빈칸 = 보라 + 분홍 내 빈칸')));
   draw()}
 function blankCard(b,onJudge){
   const fr=lineCrop(b);const c=cropEl(b.p,fr,b.r);const r=U.res[b.id]||{ok:0,ng:0};

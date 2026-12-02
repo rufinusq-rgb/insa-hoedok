@@ -23,7 +23,7 @@ async def main():
                 if txt in await l.inner_text(): await (await l.query_selector('input')).click(); return
         await click('제2장 접근법'); await click('제2편 환경')
         print('go',await page.inner_text('#sheet .qrow:last-child button'))
-        await page.click('#sheet .qrow:last-child button'); await page.wait_for_timeout(800)
+        await page.click('#sheet .qrow:last-child button >> nth=1'); await page.wait_for_timeout(800)
         print('bunit',await page.evaluate("U.bunit"),'label',await page.evaluate("buLabel()"))
         print('in-range closed',await page.evaluate("items('blanks').filter(b=>inUnit(b)).map(b=>b.id+':'+(opened.has(b.id)?'open':'closed'))"))
         print('out drawn open',await page.evaluate("[...document.querySelectorAll('.bl')].map(e=>e.className)"))
@@ -44,6 +44,12 @@ async def main():
         print('after reload bunit',await page.evaluate("U.bunit"))
         after=await page.evaluate("JSON.stringify({add:U.add,ov:U.ov})")
         print('add/ov same',before==after)
+        # 핵심 빈칸만: 같은 장에서 내 빈칸(m-bbb)은 열린 채
+        await page.evaluate("openUnits()"); await page.wait_for_timeout(400)
+        print('buttons',await page.evaluate("[...document.querySelectorAll('#sheet .qrow:last-child button')].map(b=>b.innerText)"))
+        await page.click('#sheet .qrow:last-child button >> nth=0'); await page.wait_for_timeout(800)
+        print('core kind',await page.evaluate("U.bunitK"),'label',await page.evaluate("buLabel()"))
+        print('core closed',await page.evaluate("items('blanks').filter(b=>!opened.has(b.id)).map(b=>b.id)"),'m-bbb in',await page.evaluate("inUnit(items('blanks').find(b=>b.id==='m-bbb'))"))
         await page.evaluate("U.bunit=[];saveU();renderAll();updateSub()")
         print('cleared; closed count',await page.evaluate("items('blanks').filter(b=>!opened.has(b.id)).length"),'of',await page.evaluate("items('blanks').length"))
         print('errors',errs)
