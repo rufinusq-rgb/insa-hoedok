@@ -70,10 +70,10 @@ for i,col,x,yb,w,h in hl:
     t,ls=textIn(i,x,y0,x+w,y1)
     raw.append(dict(p=i,lv=lv,t=re.sub(r'\s+',' ',t),x=r4(x/W),y=r4(y0/H),w=r4(w/W),h=r4((y1-y0)/H)))
 # 장 제목
-for i in range(2,len(d)):
+for i in range(int(os.environ.get('CH_START','2')),len(d)):
     for l in linesBy[i]:
         t=l['t'].strip()
-        if re.match(r'^제\s*\d\s*장',t) and l['h']>9 and l['y']/H>0.08:
+        if re.match(r'^제\s*\d+\s*장',t) and l['h']>9 and l['y']/H>0.08:
             raw.append(dict(p=i,lv=2,t=re.sub(r'\s+',' ',t),x=r4(l['x']/W),y=r4(l['y']/H),w=r4(l['w']/W),h=r4(l['h']/H)))
 raw.sort(key=lambda h:(h['p'],h['y']))
 heads=[dict(p=0,lv=0,t=TITLE,x=0,y=0,w=0,h=0),dict(p=2,lv=1,t=TITLE.split()[0]+' 기출문제',x=0,y=0,w=0,h=0)]+raw

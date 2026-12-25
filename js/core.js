@@ -12,7 +12,13 @@ const CFG = {
     {key:'r02', title:'제2편', file:'교재_r02.zip'},
     {key:'r03', title:'제3편', file:'교재_r03.zip'},
     {key:'r04', title:'제4편', file:'교재_r04.zip'},
-    {key:'r05', title:'제5편', file:'교재_r05.zip'}
+    {key:'r05', title:'제5편', file:'교재_r05.zip'},
+    {key:'r06', title:'제6편', file:'교재_r06.zip'},
+    {key:'r07', title:'제7편', file:'교재_r07.zip'},
+    {key:'r08', title:'제8편', file:'교재_r08.zip'},
+    {key:'r09', title:'제9편', file:'교재_r09.zip'},
+    {key:'r10', title:'제10편', file:'교재_r10.zip'},
+    {key:'r11', title:'제11편', file:'교재_r11.zip'}
   ],
   CONTENT_CACHE: 'insa-content-v1'
 };
