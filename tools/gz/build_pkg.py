@@ -2,6 +2,9 @@ import json,fitz
 raw=json.load(open('raw.json'))
 r4=lambda v:round(v,4)
 S=[]
+# 키워드별 손으로 고친 연결(편, 장, 키워드 앞부분, 'h'=목차 글자 앞부분 / 'q'=찾을 말)
+OV=[(2,1,'기업 : 개방','q','개방시스템'),(8,3,'- lead','h','1) 선도 전략'),(8,4,'(2) 직무급','h','(2) 직무급'),(8,4,'(3) 직능급','h','(3) 직능급'),
+    (8,9,'법정 –','h','(2) 법정.법정 외 복리후생')]
 for s in raw:
     d=fitz.open('/home/claude/in2/gz/'+s['file']); p=d[s['page']]
     W,H=s['w'],s['h']; name='s%02d.jpg'%s['pyeon']
@@ -17,6 +20,8 @@ for s in raw:
     for k in s['kws']:
         o=dict(ch=k['ch'],t=k['t'],box=B(k['x0'],k['y0'],k['x1'],k['y1']))
         if 'M&A' in k['t']: o['q']='M&A'
+        for (pp,cc,pre,key,val) in OV:
+            if s['pyeon']==pp and k['ch']==cc and k['t'].startswith(pre): o[key]=val
         kws.append(o)
     S.append(dict(pyeon=s['pyeon'],img=name,w=W,h=H,chapters=ch,kws=kws))
 S.sort(key=lambda s:s['pyeon'])

@@ -19,7 +19,7 @@ def mark_ans(heads,search):
         elif h['lv']<=2 or (on and rom and h['lv']==3 and re.match(r'^\d+\s*\.',h['t'])): on=False
         ans[i]=on
     return ans
-def match(heads,ch,kw,ansv=None,q=None):
+def match(heads,ch,kw,ansv=None,q=None,search=None):
     if q: kw=q
     st=next((i for i,h in enumerate(heads) if h['lv']==2 and re.match(r'^제\s*%d\s*장'%ch,h['t'])),None)
     if st is None: return None,'nochap'
@@ -42,4 +42,10 @@ def match(heads,ch,kw,ansv=None,q=None):
         sc+=10-h['lv']
         if best is None or sc>best[0]: best=(sc,i)
     if best and (best[0]>=1000 or nk not in GEN): return best[1],'ok' if best[0]>=1000 else 'ans'
+    p0=heads[st]['p']; p1=heads[en]['p'] if en<len(heads) else 10**9
+    keys=[x for x in (nk,nk2) if x and len(x)>=2]
+    for q_ in (search or []):
+        if q_[0]<p0 or q_[0]>p1 or (q_[0]==p0 and q_[2]<heads[st]['y']): continue
+        t=norm(q_[5])
+        if keys and any(x in t for x in keys): return st,'line:%d'%q_[0]
     return st,'chap'

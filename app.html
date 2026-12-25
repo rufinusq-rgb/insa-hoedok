@@ -921,9 +921,10 @@ let GZH=new Map();const GZV={i:0,cov:false,ttl:false,open:new Set()};
 const gzNorm=s=>String(s).replace(/[\s()\[\].,:·‧\-–“”"'?/=~※<>〈〉①-⑳]/g,'').toLowerCase();
 const GZ_SYN={'개념':['의의','정의'],'중요성':['필요성'],'목적':['목표']};
 const GZ_GEN=new Set(['개념','중요성','목적','평가','활용','전략','유형','원인','결과','관리','내용','이론','예','효과']);
-function gzMatch(hs,ans,ch,kw){
+function gzMatch(hs,ans,ch,kw,hint){
   const st=hs.findIndex(h=>h.lv===2&&new RegExp('^제\\s*'+ch+'\\s*장').test(h.t));if(st<0)return {i:-1,st:'nochap'};
   let en=hs.length;for(let i=st+1;i<hs.length;i++)if(hs[i].lv<=2){en=i;break}
+  if(hint){for(let i=st+1;i<en;i++)if(hs[i].t.startsWith(hint))return {i,st:'ok'}}
   const k=String(kw).replace(/^(\(\d+\)|\d+\.|-|※[^:]*:)\s*/,'').trim();const nk=gzNorm(k),nk2=gzNorm(k.replace(/\([^)]*\)/g,''));
   const syn=[nk,...(GZ_SYN[nk]||[]).map(gzNorm)];const ws=(k.replace(/\([^)]*\)/g,'').match(/[가-힣]{2,}|[A-Za-z]{2,}/g)||[]).map(w=>w.toLowerCase());
   let best=null;
@@ -932,16 +933,19 @@ function gzMatch(hs,ans,ch,kw){
     else if(ws.length){const f=ws.filter(w=>nh.includes(w)).length/ws.length;if(f>=.6)sc=100+100*f}
     if(sc<0)continue;if(!ans[i])sc+=1000;sc+=10-h.lv;if(!best||sc>best.sc)best={sc,i}}
   if(best&&(best.sc>=1000||!GZ_GEN.has(nk)))return {i:best.i,st:best.sc>=1000?'ok':'ans'};
+  /* 목차에 없으면 그 장 쪽들의 본문 줄에서 찾는다(예: lead/match/lag) */
+  const p0=hs[st].p,p1=en<hs.length?hs[en].p:Infinity;const keys=[nk,nk2].filter(x=>x&&x.length>=2);
+  if(keys.length)for(const q of D.search||[]){if(q[0]<p0||q[0]>p1)continue;if(q[0]===p0&&q[2]<hs[st].y)continue;const t=gzNorm(q[5]);if(keys.some(x=>t.includes(x)))return {i:st,st:'line',jp:{p:q[0],y:q[2]}}}
   return {i:st,st:'chap'}}
 function gzResolve(){GZH=new Map();
   for(const g of D.struct||[]){const r=(D.rounds||[]).find(r=>r.key==='r'+String(g.pyeon).padStart(2,'0'));g.missing=!r;if(!r)continue;
     const hs=(D.heads||[]).filter(h=>h.p>=r.start&&h.p<r.start+r.n).sort((a,b)=>a.p-b.p||a.y-b.y);
     const ans=[];let on=false,rom=false;for(const h of hs){if(h.exq){on=true;rom=!/^\d/.test(h.t)}else if(h.lv<=2||(on&&rom&&h.lv===3&&/^\d+\s*\./.test(h.t)))on=false;ans.push(on)}
     for(const c of g.chapters||[]){const h=hs.find(h=>h.lv===2&&new RegExp('^제\\s*'+c.no+'\\s*장').test(h.t));c.hid=h?h.id:null}
-    for(const k of g.kws||[]){const m=gzMatch(hs,ans,k.ch,k.q||k.t);const h=m.i>=0?hs[m.i]:null;k.hid=h?h.id:null;k.st=m.st;
+    for(const k of g.kws||[]){const m=gzMatch(hs,ans,k.ch,k.q||k.t,k.h);const h=m.i>=0?hs[m.i]:null;k.hid=h?h.id:null;k.st=m.st;k.jp=m.jp||null;
       if(h&&m.st!=='chap')GZH.set(h.id,(GZH.has(h.id)?GZH.get(h.id)+' / ':'')+k.t)}}}
-function gzJump(hid){const h=hid&&(D.heads||[]).find(x=>x.id===hid);if(!h){toast('이 편이 기기에 없습니다');return}
-  const v=$('#gzv');if(v)v.remove();if(window.innerWidth<=820)$('#side').classList.remove('open');jumpTo(h.p,h.y,true)}
+function gzJump(hid,jp){const h=hid&&(D.heads||[]).find(x=>x.id===hid);if(!h){toast('이 편이 기기에 없습니다');return}
+  const v=$('#gzv');if(v)v.remove();if(window.innerWidth<=820)$('#side').classList.remove('open');if(jp)jumpTo(jp.p,Math.max(0,jp.y-.01),true);else jumpTo(h.p,h.y,true)}
 function renderGz(){const t=$('#tree');t.textContent='';const G=D.struct||[];
   if(!G.length){t.append(el('div',{class:'empty'},'구조화 자료가 아직 없습니다. 「묶음 파일 넣기」로 구조화 파일을 넣어 주세요.'));return}
   t.append(el('div',{class:'empty',style:'text-align:left;padding:4px 8px 6px'},'키워드를 누르면 교재 그곳으로 갑니다. 「백지 복원」은 장 제목만 보고 키워드를 떠올린 뒤 눌러서 확인합니다.'));
@@ -949,7 +953,7 @@ function renderGz(){const t=$('#tree');t.textContent='';const G=D.struct||[];
     box.append(el('h4',{},el('span',{},'제'+g.pyeon+'편'+(g.missing?' (교재 없음)':'')),
       el('button',{class:'chip',onclick:()=>gzOpen(gi,false)},'크게 보기'),el('button',{class:'chip',onclick:()=>gzOpen(gi,true)},'백지 복원')));
     for(const c of (g.chapters||[]).slice().sort((a,b)=>a.no-b.no)){box.append(el('div',{class:'gzc',onclick:()=>gzJump(c.hid)},'제'+c.no+'장 '+c.t));
-      for(const k of (g.kws||[]).filter(k=>k.ch===c.no))box.append(el('div',{class:'gzi'+(k.st==='chap'?' chap':''),title:k.st==='chap'?'맞는 목차를 못 찾아 장 처음으로 갑니다':'',onclick:()=>gzJump(k.hid)},'· '+k.t))}
+      for(const k of (g.kws||[]).filter(k=>k.ch===c.no))box.append(el('div',{class:'gzi'+(k.st==='chap'?' chap':''),title:k.st==='chap'?'맞는 목차를 못 찾아 장 처음으로 갑니다':'',onclick:()=>gzJump(k.hid,k.jp)},'· '+k.t))}
     t.append(box)})}
 function gzOpen(i,cov){GZV.i=i;GZV.cov=!!cov;GZV.open.clear();let v=$('#gzv');if(!v){v=el('div',{id:'gzv'});document.body.append(v)}gzDraw()}
 function gzDraw(){const v=$('#gzv');if(!v)return;const G=D.struct||[];const g=G[GZV.i];if(!g){v.remove();return}const os=v.querySelector('.scr'),oy=os?os.scrollTop:0,ox=os?os.scrollLeft:0,same=v.dataset.gi===String(GZV.i);v.dataset.gi=String(GZV.i);v.textContent='';
@@ -968,7 +972,7 @@ function gzDraw(){const v=$('#gzv');if(!v)return;const G=D.struct||[];const g=G[
   (g.chapters||[]).forEach((c,j)=>{if(!c.tbox)return;const id='c'+j,cv=GZV.ttl&&!GZV.open.has(id);
     pg.append(el('div',{class:'gzk ttl'+(cv?' cov':''),style:pos(c.tbox),title:cv?'':'제'+c.no+'장 '+c.t,onclick:()=>{if(cv){GZV.open.add(id);gzDraw()}else gzJump(c.hid)}}))});
   (g.kws||[]).forEach((k,j)=>{const id='k'+j,cv=GZV.cov&&!GZV.open.has(id);
-    pg.append(el('div',{class:'gzk'+(cv?' cov':(GZV.cov?' open':'')),style:pos(k.box),title:cv?'':k.t,onclick:()=>{if(cv){GZV.open.add(id);gzDraw()}else gzJump(k.hid)}}))});
+    pg.append(el('div',{class:'gzk'+(cv?' cov':(GZV.cov?' open':'')),style:pos(k.box),title:cv?'':k.t,onclick:()=>{if(cv){GZV.open.add(id);gzDraw()}else gzJump(k.hid,k.jp)}}))});
   const sc=el('div',{class:'scr'},pg);v.append(sc);if(same){sc.scrollTop=oy;sc.scrollLeft=ox}}
 function markExq(){
   const hs=(D.heads||[]).slice().sort((a,b)=>a.p-b.p||a.y-b.y);hs.forEach(h=>{delete h.exq});
