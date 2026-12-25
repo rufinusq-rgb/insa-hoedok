@@ -1104,17 +1104,22 @@ function cropEl(p,r,covers=[],padX=null){
 }
 const nz=s=>s.replace(/\s+/g,'');
 let qT;$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(runSearch,200)});
+function jamo(c){const o=c.charCodeAt(0)-0xAC00;return o>=0&&o<11172?[Math.floor(o/588),Math.floor(o%588/28),o%28]:null}
+function nearCh(a,b,ql){const x=jamo(a),y=jamo(b);if(x&&y)return (x[0]!==y[0])+(x[1]!==y[1])+(x[2]!==y[2])===1;return /[A-Za-z]/.test(a)&&/[A-Za-z]/.test(b)&&ql>=5}
+function fuzzyAt(t,q){const L=q.length;for(let i=0;i+L<=t.length;i++){let m=0,ok=true;for(let j=0;j<L;j++){const a=t[i+j],b=q[j];if(a===b)continue;if(a.toLowerCase()===b.toLowerCase())continue;if(++m>1||!nearCh(a,b,L)){ok=false;break}}if(ok)return i}return -1}
 function runSearch(){
   const q=nz($('#q').value);const t=$('#tree');
   if(!q){renderTree();return}
   t.textContent='';const res=el('div',{class:'res'});
-  const hits=D.search.filter(s=>s[5].includes(q)).slice(0,60);
+  const hits=D.search.filter(s=>s[5].includes(q)).slice(0,60).map(s=>[s,s[5].indexOf(q),false]);const nEx=hits.length;
+  /* 글자 인식(OCR)이 한 글자 틀린 곳도 찾기: 3글자 이상이면 비슷한 글자 하나(자모 하나 다름, 영어 5글자 이상이면 철자 하나)까지 */
+  if(q.length>=3){const seen=new Set(hits.map(h=>h[0]));for(const s of D.search){if(seen.has(s)||s[5].includes(q))continue;const k=fuzzyAt(s[5],q);if(k>=0){hits.push([s,k,true]);if(hits.length>=nEx+20)break}}}
   if(!hits.length)res.append(el('div',{class:'empty'},'찾는 말이 없습니다. 띄어쓰기 없이, 더 짧게 넣어 보세요.'));
-  for(const s of hits){const [p,x,y,w,h,t]=s;const k=t.indexOf(q),f0=k/t.length,f1=(k+q.length)/t.length;
+  for(const [s,k,fz] of hits){const [p,x,y,w,h,t]=s;const f0=k/t.length,f1=(k+q.length)/t.length;
     const hx=x+w*f0,hw=w*(f1-f0);const cw=Math.min(w+.02,.4);const cx=hx+hw/2;const x0=Math.max(Math.max(0,x-.01),Math.min(cx-cw/2,x+w+.01-cw));
     const fr=[x0,Math.max(0,y-.008),cw,h+.016];const hit=[hx-.006,y-.006,hw+.012,h+.012];const sec=sectionAt(p,y);
-    res.append(el('div',{class:'item',onclick:()=>jumpTo(p,y,true,hit)},cropEl(p,fr),el('div',{class:'meta'},pageLabel(p)+(sec?' · '+sec.t:''))))}
-  if(hits.length===60)res.append(el('div',{class:'meta',style:'text-align:center'},'앞의 60개만 보여 줍니다'));
+    res.append(el('div',{class:'item',onclick:()=>jumpTo(p,y,true,hit)},cropEl(p,fr),el('div',{class:'meta'},pageLabel(p)+(sec?' · '+sec.t:'')+(fz?' · 비슷한 글자':''))))}
+  if(nEx>=60)res.append(el('div',{class:'meta',style:'text-align:center'},'똑같은 글자는 앞의 60개만 보여 줍니다'));
   t.append(res);
 }
 
