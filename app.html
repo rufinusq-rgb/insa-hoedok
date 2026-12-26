@@ -216,6 +216,9 @@ body.noside #back{left:calc(16px + env(safe-area-inset-left,0px))}
 #pages{display:grid;gap:20px;justify-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .spread{display:flex;gap:6px;justify-content:center;align-items:flex-start;min-width:min-content}
 .page{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15);flex:none}
+/* 렉 줄이기: 화면 밖 쪽은 안쪽 배치·그리기를 건너뜀(쪽 크기는 width+aspect-ratio로 그대로) */
+.page{}
+#tree .node{}
 .page img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .page .lbl{position:absolute;left:-2px;top:-2px;transform:translateY(-100%);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .ov{position:absolute;inset:0}
@@ -563,7 +566,7 @@ const KIND={blanks:'빈칸',heads:'목차 띠',links:'링크',dumunja:'두문자
 const PMK={hold:'결론·입장',alt:'반대 견해',rule:'공헌·장점',exc:'비판·한계',yes:'긍정 ○',no:'부정 ✕'},CMK={issue:'쟁점',fact:'사실',hold:'결론'};
 function stripP(d){return d}
 function mineSnap(){return {hls:(U.add.hls||[]).slice(),dms:(U.add.dumunja||[]).filter(d=>d.mine),blanks:(U.add.blanks||[]).filter(b=>b.mine||b.core),del:U.mineDel||[],ovDel:Object.keys(U.ov.blanks||{}).filter(id=>U.ov.blanks[id]&&U.ov.blanks[id].del),ovDm:JSON.parse(JSON.stringify(U.ov.dumunja||{})),t:Date.now()}}
-function saveU(){if(Store.blocked)return;Store.put('main',U);
+function saveU(){DATAV++;if(Store.blocked)return;Store.put('main',U);
   const snap=mineSnap();if(!snap.blanks.length&&!snap.dms.length&&!(snap.hls||[]).length&&!snap.del.length&&!snap.ovDel.length&&!Object.keys(snap.ovDm).length)return;
   const d=new Date(),day=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   Store.put('bk_latest',snap);Store.put('bk_'+day,snap);
@@ -586,7 +589,12 @@ async function openMineBackup(){const body=el('div',{class:'sb'});sheet('내 빈
   L.sort((a,b)=>(b.t||0)-(a.t||0)).forEach(bk=>{const nb=(bk.blanks||[]).length;
     body.append(el('div',{class:'qc'},el('div',{class:'qrow'},el('b',{},bk.id==='latest'?'가장 최근':bk.id.replace(/(\d{4})(\d{2})(\d{2})/,'$1.$2.$3')),el('span',{},'내 빈칸 '+nb+'개'),el('span',{style:'flex:1'}),
       el('button',{class:'tb',onclick:()=>{const n=mergeMine(bk);if(n){saveU();renderAll();updateSub()}toast(n?n+'개를 되살렸습니다':'빠진 빈칸이 없습니다');}},'되살리기'))))})}
-function items(k){const ov=U.ov[k]||{};const out=[];for(const b of (D[k]||[])){const o=ov[b.id];if(o&&o.del)continue;out.push(o?{...b,...o}:b)}for(const a of(U.add[k]||[])){if(a.rk!=null){const r=(D.rounds||[]).find(r=>r.key===a.rk);if(!r||a.lp>=r.n)continue;const o={...a,p:r.start+a.lp};if(Array.isArray(a.t))o.t=a.t.map(t=>({...t,p:r.start+(t.lp!=null?t.lp:a.lp)}));out.push(o)}else out.push(a)}return out}
+/* 렉 줄이기(2026-12-26): items·heads 결과를 기억해 두고, 기록이 바뀔 때(saveU → DATAV, U 교체, 개수 변화)만 새로 만든다.
+   돌려주는 배열은 공유되므로 부르는 쪽에서 배열 자체를 바꾸지 않는다(정렬은 slice 뒤에). */
+let DATAV=0;const ITC={};
+function items(k){const ov=U.ov[k]||{},ad=U.add[k]||[];const c=ITC[k];const key=DATAV+'|'+ad.length+'|'+Object.keys(ov).length+'|'+((D[k]||[]).length)+'|'+((D.rounds||[]).length);
+  if(c&&c.u===U&&c.key===key)return c.out;const out=items0(k);ITC[k]={u:U,key,out};return out}
+function items0(k){const ov=U.ov[k]||{};const out=[];for(const b of (D[k]||[])){const o=ov[b.id];if(o&&o.del)continue;out.push(o?{...b,...o}:b)}for(const a of(U.add[k]||[])){if(a.rk!=null){const r=(D.rounds||[]).find(r=>r.key===a.rk);if(!r||a.lp>=r.n)continue;const o={...a,p:r.start+a.lp};if(Array.isArray(a.t))o.t=a.t.map(t=>({...t,p:r.start+(t.lp!=null?t.lp:a.lp)}));out.push(o)}else out.push(a)}return out}
 /* 메모·펜 필기·이미지 교체 기록의 저장 번호. 편을 넣은 순서나 화면 순서와 상관없이 같은 값이 나온다.
    1편(r01)은 예전 그대로 0~49, 다른 편은 편번호*10000+편 안 쪽번호(2편 8번째 쪽 = 20007). 이 규칙은 바꾸지 않는다. */
 const LEG='r01';
@@ -595,7 +603,7 @@ function roundOf(p){return (D.rounds||[]).find(r=>p>=r.start&&p<r.start+r.n)}
 function fixAdds(){let ch=false;for(const list of Object.values(U.add||{}))for(const a of list||[]){if(a.rk==null&&typeof a.p==='number'){const r=roundOf(a.p);if(r){a.rk=r.key;a.lp=a.p-r.start;ch=true}}}if(ch)saveU()}
 function patch(k,id,obj){const isAdd=(U.add[k]||[]).find(a=>a.id===id);if(isAdd)Object.assign(isAdd,obj);else U.ov[k][id]={...(U.ov[k][id]||{}),...obj};saveU()}
 function remove(k,id){if((k==='blanks'&&/^[mc]-/.test(String(id)))||(k==='dumunja'&&/^d-/.test(String(id)))||(k==='hls'&&/^h-/.test(String(id)))){U.mineDel=U.mineDel||[];if(!U.mineDel.includes(id))U.mineDel.push(id)}const i=(U.add[k]||[]).findIndex(a=>a.id===id);if(i>=0)U.add[k].splice(i,1);else U.ov[k][id]={...(U.ov[k][id]||{}),del:true};saveU()}
-function heads(){return items('heads').slice().sort((a,b)=>a.p-b.p||a.y-b.y)}
+let HDC=null;function heads(){const it=items('heads');if(HDC&&HDC.src===it)return HDC.out;const out=it.slice().sort((a,b)=>a.p-b.p||a.y-b.y);HDC={src:it,out};return out}
 function pageSrc(i){const id=U.pageImg[sk(i)];return id&&!NOIMG.has(i)?('_blob/'+id):D.pages[i].src}
 /* 바꿔 넣은 그림이 이 기기에 없으면(다른 기기에서 바꿨는데 아직 못 받음 등) 원래 그림을 보여 주고, 그 쪽은 목차 띠도 그린다. */
 const NOIMG=new Set();
@@ -608,7 +616,7 @@ function sectionAt(p,y){let cur=null;for(const h of heads()){if(h.p<p||(h.p===p&
 const PG=[]; let baseW=860;
 function pageWidth(){return Math.round(baseW*U.zoom)}
 function buildPages(){
-  const wrap=$('#pages');wrap.textContent='';PG.length=0;NOIMG.clear();let sp=null;
+  const wrap=$('#pages');wrap.textContent='';PG.length=0;posReset();NOIMG.clear();let sp=null;
   D.pages.forEach(pg=>{
     const img=el('img',{alt:pageLabel(pg.i)+' 원본',loading:pg.i<3?'eager':'lazy',decoding:'async',src:pageSrc(pg.i)});
     img.addEventListener('error',()=>{if(U.pageImg[sk(pg.i)]&&!NOIMG.has(pg.i)){NOIMG.add(pg.i);img.src=pg.src;renderPage(pg.i)}});
@@ -621,10 +629,10 @@ function buildPages(){
   /* 펜 캔버스는 화면 근처 쪽만 메모리를 쓴다(2026-12-26: 806쪽이 되자 모든 쪽에 캔버스를 만들면 태블릿 메모리가 모자람).
      멀어진 쪽은 캔버스 크기를 0으로 줄였다가 다시 보이면 필기를 다시 그린다(필기 기록 NOTES는 그대로). */
   const io=new IntersectionObserver(es=>{for(const e of es){const i=+e.target.dataset.i;const P=PG[i];
-    if(e.isIntersecting){if(P.canvas)drawStrokes(i);else ensureCanvas(i)}else if(P.canvas&&P.canvas.width&&!(TEMP[i]&&TEMP[i].length)){P.canvas.width=0;P.canvas.height=0}}},{root:$('#viewer'),rootMargin:'600px 0px'});
+    if(e.isIntersecting){if(P.dirty)renderPage(i);if(P.canvas)drawStrokes(i);else ensureCanvas(i)}else if(P.canvas&&P.canvas.width&&!(TEMP[i]&&TEMP[i].length)){P.canvas.width=0;P.canvas.height=0}}},{root:$('#viewer'),rootMargin:'600px 0px'});
   PG.forEach(p=>io.observe(p.box));
 }
-function sizePages(){const w=pageWidth();D.pages.forEach(pg=>{const b=PG[pg.i].box;b.style.width=w+'px';b.style.aspectRatio=pg.w+' / '+pg.h});$('#zLbl').textContent=Math.round(U.zoom*100)+'%';PG.forEach((p,i)=>{if(p.canvas)drawStrokes(i)})}
+function sizePages(){posReset();const w=pageWidth();D.pages.forEach(pg=>{const b=PG[pg.i].box;b.style.width=w+'px';b.style.aspectRatio=pg.w+' / '+pg.h});$('#zLbl').textContent=Math.round(U.zoom*100)+'%';PG.forEach((p,i)=>{if(p.canvas)drawStrokes(i)})}
 function twoUp(){return window.innerWidth>820}
 function fitBase(){const v=$('#viewer');const avail=v.clientWidth-34;const ar=D?D.pages[10].w/D.pages[10].h:.7;
   let w=twoUp()?(avail-6)/2:Math.min(avail,twoUp()?avail:1100);
@@ -638,8 +646,11 @@ function numberBlanks(){BLN={};const hs=heads();const cnt={};
   const bs=items('blanks').slice().sort((a,b)=>{if(a.p!==b.p)return a.p-b.p;const ay=a.r[0][1]+a.r[0][3]/2,by=b.r[0][1]+b.r[0][3]/2;if(Math.abs(ay-by)>.007)return ay-by;return a.r[0][0]-b.r[0][0]});
   for(const b of bs){const y=b.r[0][1];let sec=null;for(const h of hs){if(h.lv>3||!h.w)continue;if(h.p<b.p||(h.p===b.p&&h.y<=y+.005))sec=h;else break}
     const k=sec?sec.id:'_';cnt[k]=(cnt[k]||0)+1;BLN[b.id]=cnt[k]}}
-function renderAll(){numberBlanks();CHM=null;for(let i=0;i<D.pages.length;i++)renderPage(i);renderInsp();placeMM()}
-function renderPage(i){
+/* 화면 근처 쪽만 바로 그리고, 나머지는 「다시 그릴 것」 표시만 해 두었다가 보일 때 그린다(806쪽 전부 그리면 태블릿에서 몇 초 멈춤). */
+function nearPages(){const v=$('#viewer');if(!v||!PG.length)return new Set();const top=v.scrollTop-1200,bot=v.scrollTop+v.clientHeight+1200;const out=new Set();const P=pgPos();
+  for(let i=0;i<P.length;i++){const [t,h]=P[i];if(t+h>=top&&t<=bot)out.add(i)}return out}
+function renderAll(){numberBlanks();CHM=null;const near=nearPages();for(let i=0;i<D.pages.length;i++){if(near.has(i))renderPage(i);else if(PG[i])PG[i].dirty=true}renderInsp();placeMM()}
+function renderPage(i){if(PG[i])PG[i].dirty=false;
   const P=PG[i];if(!P)return;const ov=P.ov;
   [...ov.children].forEach(c=>{if(c.tagName!=='CANVAS')c.remove()});
   ov.className='ov'+(has('pen')||MKB?' pen':'')+(MKB==='dm'?' dmmode':'')+((mode==='review'&&tool&&tool.draw)||has('memo')?' drawmode':'');
@@ -997,7 +1008,7 @@ function gzJump(hid,jp){const h=hid&&(D.heads||[]).find(x=>x.id===hid);if(!h){to
 const ANT=/^\s*(\(\d{1,2}\)|\d{1,2}\)|\d{1,2}\s*[\.,]|[①-⑳]|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]\s*\.?|(?:VIII|VII|VI|IV|IX|III|II|V|X|I)\s*[\.,])\s*/;
 function anSplit(t){const m=String(t||'').match(ANT);return m?[m[1].replace(/\s+/g,''),t.slice(m[0].length)]:['',String(t||'')]}
 let ANB=null,ANBK='';
-function answerBlocks(){const hs=heads();const key=hs.length+':'+(hs[0]&&hs[0].id)+(hs[hs.length-1]&&hs[hs.length-1].id);if(ANB&&ANBK===key)return ANB;
+function answerBlocks(){const hs=heads();const key=hs;if(ANB&&ANBK===key)return ANB;
   const out=[];const chapOf=h=>{let c=null;for(const x of hs){if(x.p>h.p||(x.p===h.p&&x.y>h.y))break;if(x.lv===2)c=x}return c};
   const walk=ns=>{for(let i=0;i<ns.length;i++){const n=ns[i];
       if(n.ans&&(n.h.exq||!(i>0&&ns[i-1].ans))){const blk=[n];let j=i+1;while(j<ns.length&&ns[j].ans&&!ns[j].h.exq){blk.push(ns[j]);j++}
@@ -1128,8 +1139,8 @@ function hcBadge(n,cls,size,fs,title){const t=String(n),M=hcMet(t,fs),iw=M.rr+M.
   return sp}
 let HCN={key:'',map:new Map()};
 function headCounts(){
-  const hs=heads();let key=hs.length+':';for(const h of hs)key+=h.id.length+h.lv+(h.t||'').length+',';
-  if(HCN.key===key)return HCN.map;const map=new Map();
+  const hs=heads();if(HCN.src===hs)return HCN.map;let key=hs.length+':';for(const h of hs)key+=h.id.length+h.lv+(h.t||'').length+',';
+  if(HCN.key===key){HCN.src=hs;return HCN.map}const map=new Map();
   const walk=ns=>{for(const n of ns){if(n.kids.length&&n.h.lv>=2){let sel=n.ans?n.kids:n.kids.filter(c=>c.ans===n.ans);if(!sel.length)sel=n.kids;
       const nn=sel.map(c=>hNum(c.h.t));const k0=nn[0][0];
       if(k0&&nn[0][1]===1){const run=[];let bad=false;
@@ -1137,7 +1148,7 @@ function headCounts(){
         while(run.length&&nn[run[run.length-1]][0]===null)run.pop();
         if(!bad&&run.length>=2)map.set(n.h.id,run.length)}}
     walk(n.kids)}};
-  walk(buildTree());HCN={key,map};return map}
+  walk(buildTree());HCN={key,map,src:hs};return map}
 let collapsed=new Set();
 function renderTree(){
   if($('#q').value.trim())return;
@@ -1176,12 +1187,18 @@ function renderCur(){
   c.append(el('div',{},'지금 보는 곳'),el('div',{class:'t'},CUR.t));
 }
 let scT;$('#viewer').addEventListener('scroll',()=>{clearTimeout(scT);scT=setTimeout(()=>{
-  const v=$('#viewer');const mid=v.scrollTop+120;let p=0;for(let i=0;i<PG.length;i++){if(PG[i].box.offsetTop<=mid)p=i;else break}while(p>0&&PG[p-1].box.offsetTop===PG[p].box.offsetTop)p--;
-  const box=PG[p].box;const y=(mid-box.offsetTop)/box.offsetHeight;const h=sectionAt(p,y);
+  const v=$('#viewer');const mid=v.scrollTop+120;const P=pgPos();let p=0;for(let i=0;i<P.length;i++){if(P[i][0]<=mid)p=i;else break}while(p>0&&P[p-1][0]===P[p][0])p--;
+  const y=(mid-P[p][0])/(P[p][1]||1);const h=sectionAt(p,y);
   {const vk=visiblePages().join(',');if((has('blank')||has('recall'))&&vk!==LASTUNIT){LASTUNIT=vk;updateSub()}}
   if(h&&(!CUR||h.id!==CUR.id)){CUR=h;renderCur();$$('.node.on').forEach(n=>n.classList.remove('on'));renderTreeActive(true)}
 },120)},{passive:true});
-function renderTreeActive(follow){if($('#q').value.trim())return;renderTree();if(follow)followTree()}
+/* 스크롤로 지금 보는 곳만 바뀌면 목차 전체를 다시 만들지 않고 표시만 옮긴다(목차 3천여 줄을 매번 새로 그리면 스크롤이 끊김). */
+function renderTreeActive(follow){if($('#q').value.trim())return;
+  if(SIDE==='toc'&&CUR){const T=$('#tree');const row=T&&T.querySelector('.node[data-hid="'+CSS.escape(CUR.id)+'"]');
+    if(row){T.querySelectorAll('.node.on').forEach(n=>n.classList.remove('on'));row.classList.add('on');pjSync();if(follow)followTree();return}}
+  renderTree();if(follow)followTree()}
+function pjSync(){const P=document.querySelector('#tree .pjump');if(!P)return;let cp=CUR?CUR.p:null;try{const vp=visiblePages();if(vp.length)cp=Math.max(...vp)}catch(e){}
+  const bs=[...P.querySelectorAll('button')];let on=null;for(const b of bs){const h=heads().find(x=>x.t===b.title&&x.lv===0);if(h&&cp!=null&&h.p<=cp)on=b}bs.forEach(b=>b.classList.toggle('on',b===on))}
 /* 목차 따라가기: 읽는 곳(지금 보는 곳)이 바뀌면 목차도 그 줄이 보이게 옮긴다. 편 버튼을 누른 직후에는 편 제목 줄을 맨 위에 두려고 잠깐 쉰다 */
 let NOFOLLOW=0;
 function followTree(){if(SIDE!=='toc'||Date.now()<NOFOLLOW)return;const T=$('#tree');const r=T.querySelector('.node.on');if(!r)return;const tr=T.getBoundingClientRect(),rr=r.getBoundingClientRect();if(!tr.height)return;
@@ -1790,7 +1807,12 @@ function segDist(p,a,b){const A=1.44;const px=p[0],py=p[1]*A,ax=a[0],ay=a[1]*A,b
 function hitStroke(s,pt){const r=.007+(s.w/860)*.6;if(s.p.length===1)return segDist(pt,s.p[0],s.p[0])<r;for(let k=1;k<s.p.length;k++)if(segDist(pt,s.p[k-1],s.p[k])<r)return true;return false}
 function eraseAt(i,pt,first){const N=NOTES['p'+sk(i)];const hit=N?N.strokes.filter(s=>hitStroke(s,pt)):[];const th=(TEMP[i]||[]).filter(s=>hitStroke(s,pt));if(!hit.length&&!th.length)return;if(first||!ERASING[i]){pushUndo(i);ERASING[i]=true}if(hit.length)N.strokes=N.strokes.filter(s=>!hit.includes(s));if(th.length)TEMP[i]=TEMP[i].filter(s=>!th.includes(s));drawStrokes(i)}
 const ERASING={};
-function visiblePages(){const v=$('#viewer');const top=v.scrollTop,bot=top+v.clientHeight;return PG.map((p,i)=>i).filter(i=>{const b=PG[i].box;return b.offsetTop<bot-60&&b.offsetTop+b.offsetHeight>top+60})}
+/* 쪽 위치 기억(렉 줄이기): 쪽마다 offsetTop을 읽으면 빈칸을 그린 직후 806쪽 전체 배치를 다시 계산해 1초 가까이 멈춘다.
+   위치는 쪽 크기가 바뀔 때(확대·창 크기·편 다시 그리기)만 바뀌므로 그때만 새로 잰다. */
+let POSC=null;function pgPos(){if(!POSC||POSC.length!==PG.length)POSC=PG.map(p=>p&&p.box?[p.box.offsetTop,p.box.offsetHeight]:[0,0]);return POSC}
+function posReset(){POSC=null}
+window.addEventListener('resize',posReset);try{new ResizeObserver(()=>posReset()).observe(document.getElementById('pages'))}catch(e){}
+function visiblePages(){const v=$('#viewer');const top=v.scrollTop,bot=top+v.clientHeight;const P=pgPos();const out=[];for(let i=0;i<P.length;i++){const [t,h]=P[i];if(t<bot-60&&t+h>top+60)out.push(i)}return out}
 function clearVisible(){const ps=visiblePages().filter(i=>NOTES['p'+sk(i)]&&NOTES['p'+sk(i)].strokes.length);if(!ps.length){toast('보이는 쪽에 지울 펜 필기가 없습니다');return}
   ps.forEach(i=>{pushUndo(i);NOTES['p'+sk(i)].strokes=[];penTouch(i);saveNote(i);drawStrokes(i)});toast(ps.map(pageLabel).join(', ')+' 펜 필기를 모두 지웠습니다. "되돌리기"로 살릴 수 있습니다',3500)}
 $('#penUndo').addEventListener('click',e=>{e.stopPropagation();if(MKB)mkUndo();else undoPen()});
@@ -1803,7 +1825,7 @@ function setMode(m){sel=null;tool=null;
   else if(m==='review'){mode=mode==='review'?'read':'review'}
   else{mode='read';if(ON.has(m))ON.delete(m);else{ON.add(m);if(m==='pen')ON.delete('memo');if(m==='memo')ON.delete('pen')}}
   $$('[data-mode]').forEach(b=>{const k=b.dataset.mode;b.setAttribute('aria-pressed',String(k==='read'?(mode!=='review'&&ON.size===0):k==='review'?mode==='review':(mode!=='review'&&ON.has(k))))});
-  if(typeof applyMenu==='function')setTimeout(applyMenu,0);renderAll();renderTree();updateSub()}
+  if(typeof applyMenu==='function')setTimeout(applyMenu,0);renderAll();if(SIDE!=='toc')renderTree();updateSub()}
 $$('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 function updateSub(){
   $('#penUndo').hidden=!(has('pen')||MKB);dmBtnSync();$('#reHide').hidden=!has('blank');$('#coreTg').hidden=!has('blank');for(const [id,mine,nm] of [['#coreTg',false,'핵심'],['#reHide',true,'빈칸']]){const L=visKind(mine);$(id).textContent=nm+(L.length&&!L.some(b=>!opened.has(b.id))?' 전체 닫기':' 전체 열기')}
@@ -1853,7 +1875,7 @@ function updateStatus(){const s=$('#status');if(U.confirmed){s.textContent='확�
 $('#bandBtn').addEventListener('click',e=>{U.band=!U.band;e.currentTarget.setAttribute('aria-pressed',String(U.band));saveU();renderAll()});
 $('#pmBtn').addEventListener('click',e=>{U.pm=!(U.pm!==false);e.currentTarget.setAttribute('aria-pressed',String(U.pm));saveU();renderAll()});
 $('#hlShowBtn').addEventListener('click',e=>{U.hlShow=!(U.hlShow!==false);e.currentTarget.setAttribute('aria-pressed',String(U.hlShow));saveU();renderAll()});
-$('#hnBtn').addEventListener('click',e=>{U.hn=!(U.hn!==false);e.currentTarget.setAttribute('aria-pressed',String(U.hn));saveU();renderAll()});
+$('#hnBtn').addEventListener('click',e=>{U.hn=!(U.hn!==false);e.currentTarget.setAttribute('aria-pressed',String(U.hn));saveU();renderAll();renderTree()});
 $('#cmBtn').addEventListener('click',e=>{U.cm=!(U.cm!==false);e.currentTarget.setAttribute('aria-pressed',String(U.cm));saveU();renderAll()});
 $('#stBtn').addEventListener('click',e=>{U.st=!(U.st!==false);e.currentTarget.setAttribute('aria-pressed',String(U.st));saveU();renderAll()});
 $('#tabToc').addEventListener('click',()=>setSide('toc'));$('#tabDm').addEventListener('click',()=>setSide('dm'));$('#tabSc').addEventListener('click',()=>setSide('sc'));$('#tabGz').addEventListener('click',()=>setSide('gz'));$('#tabAn').addEventListener('click',()=>setSide('an'));$('#tabSt').addEventListener('click',()=>setSide('st'));

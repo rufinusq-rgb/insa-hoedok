@@ -32,8 +32,9 @@ async def main():
         print('before',before,'after reload',after)
         bk=await page.evaluate("Store.get('bk_latest').then(s=>s&&s.hls?s.hls.length:-1)"); print('backup hls',bk)
         # 숨기기 토글
+        await page.evaluate(f"jumpTo({i},0.55)"); await page.wait_for_timeout(1500)
         n1=await page.evaluate(f"PG[{i}].ov.querySelectorAll('.hl').length")
-        await page.evaluate("U.hlShow=false;renderAll()"); n2=await page.evaluate(f"PG[{i}].ov.querySelectorAll('.hl').length")
+        await page.evaluate("U.hlShow=false;renderAll()"); await page.wait_for_timeout(300); n2=await page.evaluate(f"PG[{i}].ov.querySelectorAll('.hl').length")
         await page.evaluate("U.hlShow=true;renderAll()"); print('hl shown/hidden',n1,n2)
         # 답안 목차
         await page.click('#tabAn'); await page.wait_for_timeout(1200)
