@@ -1,7 +1,7 @@
 /* 오프라인용: 앱 파일은 새 버전을 먼저 시도하고 안 되면 저장본, 교재(쪽 이미지·데이터)는 기기에 넣어 둔 것에서 꺼낸다 */
-const SHELL = 'insa-shell-v51';
+const SHELL = 'insa-shell-v52';
 const CONTENT = 'insa-content-v1';
-const SHELL_FILES = ['./', 'index.html', 'app.html', 'js/core.js', 'js/shim.js', 'js/jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const SHELL_FILES = ['./', 'index.html', 'app.html', 'js/core.js', 'js/shim.js', 'js/jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'figs.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
