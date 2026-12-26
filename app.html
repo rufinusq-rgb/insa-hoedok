@@ -363,7 +363,12 @@ body.noside #back{left:calc(16px + env(safe-area-inset-left,0px))}
 #fgv .fgsimp svg,.fgsv{width:100%;height:auto;display:block;background:#fff}
 #fgv .fgimg{width:100%;height:auto;display:block}
 #fgv .fgnone{padding:30px 10px;text-align:center;color:#6b7280;font-size:14px}
-#fgv .fgnote{max-width:1200px;margin:0 auto 10px;font-size:13px;color:#c9cdd6}
+#fgv .fgnote{max-width:1200px;margin:0 auto 10px;font-size:13px;color:#c9cdd6;line-height:1.6}
+#fgv .fgnote .nm{color:#f0a0a0}#fgv .fgnote .nc{color:#9fc3ff}
+#fgv .fgtbl{background:#fff;color:#111;padding:10px;border-radius:6px;overflow:auto}
+#fgv .fgtbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+#fgv .fgtbl td,#fgv .fgtbl th{border:1px solid #8a93a6;padding:4px 7px;vertical-align:middle;text-align:left}
+#fgv .fgtbl th{background:#e6ecf7;font-weight:600;text-align:center}
 #fgv .fgcov{max-width:640px;margin:40px auto;text-align:center;font-size:15px;color:#c9cdd6}
 #fgv .fgcov button{font-size:15px;padding:8px 22px;margin-top:10px}
 #fgpad{position:fixed;inset:0;z-index:80;background:#15181d;display:flex;flex-direction:column;color:#e6e8ec;padding-top:env(safe-area-inset-top,0px)}
@@ -1130,12 +1135,13 @@ function figU(k){U.figs=U.figs||{};return U.figs[k]||null}
 function figMine(k){const f=figU(k);return f&&(f.img||(f.pen&&f.pen.st&&f.pen.st.length))?f:null}
 function figSet(k,o){U.figs=U.figs||{};U.figs[k]={...(U.figs[k]||{}),...o,t:Date.now()};saveU()}
 function figImgIds(){return Object.values(U.figs||{}).map(f=>f&&f.img).filter(Boolean)}
-function figList(){return (FIGS||[]).filter(f=>(FGF.kind==='all'||f.kind===FGF.kind)&&(!FGF.star||(figU(f.k)||{}).star)&&(!FGF.simp||f.s||figMine(f.k)))}
+function figList(){return (FIGS||[]).filter(f=>(FGF.kind==='all'||f.kind===FGF.kind)&&(!FGF.star||(figU(f.k)||{}).star)&&(!FGF.simp||f.s||f.h||figMine(f.k)))}
 const FGPAD=0.75;   // 내 그림 판: 너비 1, 높이 0.75
 function penSvg(pen,cls){const ns='http://www.w3.org/2000/svg';const sv=document.createElementNS(ns,'svg');sv.setAttribute('viewBox','0 0 1000 '+(FGPAD*1000));sv.setAttribute('class',cls||'fgsv');
   for(const s of pen.st||[]){const p=document.createElementNS(ns,'path');const q=s.pts;let d='';for(let i=0;i<q.length;i+=2)d+=(i?'L':'M')+(q[i]*1000).toFixed(1)+' '+(q[i+1]*1000).toFixed(1);if(q.length===2)d+='l0.1 0';
     p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',s.c);p.setAttribute('stroke-width',String(s.w));p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');sv.append(p)}
   return sv}
+function tblEl(f){const d=el('div',{class:'fgtbl'});d.innerHTML=f.h;return d}
 function simpEl(f){const d=el('div',{class:'fgsimp'});d.innerHTML=f.s;const sv=d.querySelector('svg');if(sv){sv.removeAttribute('width');sv.removeAttribute('height');sv.setAttribute('class','fgsv')}return d}
 function mineEl(f){const m=figMine(f.k);if(!m)return null;
   if(m.img&&(!m.pen||!(m.pen.st||[]).length||(m.imgT||0)>=(m.penT||0)))return el('img',{class:'fgimg',src:'_blob/'+m.img,alt:'내 그림'});
@@ -1152,7 +1158,7 @@ function renderFg(){const t=$('#tree');t.textContent='';
   L.forEach((f,i)=>{const r=roundOf(f.p);if(r&&r!==lastR){lastR=r;box.append(el('div',{class:'gzc',style:'font-size:13px;margin-top:10px'},r.title||r.key))}
     const u=figU(f.k)||{},mine=figMine(f.k);
     box.append(el('div',{class:'gzi fgrow',onclick:()=>fgOpen(i)},el('span',{class:'fgk'},f.kind+' '+f.n),el('span',{class:'fgt'},f.t),
-      el('span',{class:'fgtag'},(u.star?'★ ':'')+(mine?'내 그림':f.s?'단순화':'')),el('span',{class:'pg'},pageLabel(f.p))))});
+      el('span',{class:'fgtag'},(u.star?'★ ':'')+(mine?'내 그림':f.s?'단순화':f.h?'정리판':'')),el('span',{class:'pg'},pageLabel(f.p))))});
   t.append(box)}
 function fgOpen(i){FGV.list=figList();FGV.i=i;FGV.cov=false;FGV.open=false;let v=$('#fgv');if(!v){v=el('div',{id:'fgv'});document.body.append(v)}fgDraw(true)}
 function fgDraw(top){const v=$('#fgv');if(!v)return;const f=FGV.list[FGV.i];if(!f){v.remove();return}
@@ -1174,12 +1180,14 @@ function fgDraw(top){const v=$('#fgv');if(!v)return;const f=FGV.list[FGV.i];if(!
   grid.append(pane('교재',el('div',{class:'fgcrop'},cropEl(f.p,f.r))));
   const own=mineEl(f);
   const tools=[el('button',{onclick:()=>fgPad(f)},own?'내 그림 고치기':'내 그림 그리기'),el('button',{onclick:()=>fgPhoto(f)},'사진으로 넣기')];
-  if(own)tools.push(el('button',{onclick:()=>{if(!confirm('내 그림을 지우고 '+(f.s?'Claude 단순화 그림으로':'빈 칸으로')+' 되돌릴까요?'))return;figSet(f.k,{pen:null,img:null});fgDraw();if(SIDE==='fg')renderFg()}},'내 그림 지우기'));
+  if(own)tools.push(el('button',{onclick:()=>{if(!confirm('내 그림을 지우고 '+(f.s?'Claude 단순화 그림으로':f.h?'정리판으로':'빈 칸으로')+' 되돌릴까요?'))return;figSet(f.k,{pen:null,img:null});fgDraw();if(SIDE==='fg')renderFg()}},'내 그림 지우기'));
   if(own)grid.append(pane('내 그림',own,tools));
   else if(f.s)grid.append(pane('단순화 (Claude)',simpEl(f),tools));
+  else if(f.h)grid.append(pane('정리판 (교재 글자 그대로)',tblEl(f),tools));
   else grid.append(pane('단순화',el('div',{class:'fgnone'},'이 그림은 단순화 그림이 없습니다. 직접 그리거나 사진으로 넣을 수 있습니다.'),tools));
   if(own&&f.s)grid.append(pane('단순화 (Claude)',simpEl(f)));
-  if(f.note)sc.append(el('div',{class:'fgnote'},f.note));
+  if(own&&f.h&&!f.s)grid.append(pane('정리판 (교재 글자 그대로)',tblEl(f)));
+  if(f.note)sc.append(el('div',{class:'fgnote'},...f.note.split('\n').map(t=>{const m=t.match(/^(내 필기|Claude 덧붙임): ?/);return el('div',{},m?el('b',{class:m[1]==='내 필기'?'nm':'nc'},m[1]):'',m?' '+t.slice(m[0].length):t)})));
   sc.append(grid);v.append(sc);if(!top)sc.scrollTop=oy}
 function fgPhoto(f){const inp=el('input',{type:'file',accept:'image/*',style:'display:none'});document.body.append(inp);
   inp.addEventListener('change',async()=>{const file=inp.files[0];inp.remove();if(!file)return;

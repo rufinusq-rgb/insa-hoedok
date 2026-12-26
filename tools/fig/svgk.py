@@ -3,13 +3,13 @@ import html,math
 R='#d33';B='#1b1b1b';BL='#2b5fd9'
 class S:
     def __init__(s,h=600):s.o=[];s.h=h
-    def t(s,x,y,txt,sz=22,c=B,a='middle',w=None,it=False):
+    def t(s,x,y,txt,sz=22,c=B,a='middle',w=None,it=False,halo='#fff'):
         for i,line in enumerate(str(txt).split('\n')):
-            s.o.append(f'<text x="{x}" y="{y+i*sz*1.2}" font-size="{sz}" fill="{c}" text-anchor="{a}"{" font-weight=\"700\"" if w else ""}{" font-style=\"italic\"" if it else ""} dominant-baseline="middle">{html.escape(line)}</text>')
+            s.o.append(f'<text x="{x}" y="{y+i*sz*1.2}" font-size="{sz}" fill="{c}" text-anchor="{a}"{" font-weight=\"700\"" if w else ""}{" font-style=\"italic\"" if it else ""} dominant-baseline="middle" stroke="{halo}" stroke-width="{max(3,sz/5):.0f}" stroke-linejoin="round" paint-order="stroke">{html.escape(line)}</text>')
     def box(s,x,y,w,h,txt='',sz=21,c=B,fill='none',r=6,tc=None,dash=False):
         s.o.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{c}" stroke-width="2.4"{" stroke-dasharray=\"8 6\"" if dash else ""}/>')
         if txt!='':
-            n=str(txt).count('\n');s.t(x+w/2,y+h/2-n*sz*0.6,txt,sz,tc or c)
+            n=str(txt).count('\n');s.t(x+w/2,y+h/2-n*sz*0.6,txt,sz,tc or c,halo=fill if fill!='none' else '#fff')
     def ell(s,cx,cy,rx,ry,txt='',sz=21,c=B,fill='none'):
         s.o.append(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{c}" stroke-width="2.4"/>')
         if txt!='':n=str(txt).count('\n');s.t(cx,cy-n*sz*0.6,txt,sz,c)
