@@ -85,7 +85,7 @@ button.dml{cursor:pointer}
 .bl.open.core.mock{background:#ffe58a!important;mix-blend-mode:multiply;box-shadow:none!important}
 .bl.open.core.mock.ok{box-shadow:inset 0 -3px 0 #1f7a4d!important}.bl.open.core.mock.ng{box-shadow:inset 0 -3px 0 #b3261e!important}
 .qsl{position:absolute;transform:translate(-50%,0);font-size:10px;font-weight:700;line-height:1;padding:3px 4px;border-radius:4px;background:#7b4fd6;color:#fff;cursor:pointer;z-index:3;white-space:nowrap}
-.qimg{width:100%;background-repeat:no-repeat;border:1px solid var(--line);border-radius:6px;background-color:#fff}
+.qimg{width:100%;min-width:0;box-sizing:border-box;background-repeat:no-repeat;border:1px solid var(--line);border-radius:6px;background-color:#fff}
 .qrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .qrow .num{font-weight:700;min-width:3.2em}
 .qbadge{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--ink-3)}
@@ -361,7 +361,7 @@ body.noside #back{left:calc(16px + env(safe-area-inset-left,0px))}
 #sheet .card{background:var(--panel);border-radius:14px;box-shadow:var(--shadow);width:min(980px,100%);max-height:100%;display:grid;grid-template-rows:auto 1fr;min-height:0}
 #sheet .sh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #sheet .sh h2{margin:0;font-size:16px;font-weight:600;flex:1;min-width:0}
-#sheet .sb{overflow:auto;padding:16px;display:grid;gap:14px;align-content:start}
+#sheet .sb{overflow:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
 .qc{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--paper)}
 .qc .top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-3);flex-wrap:wrap}
 .qc .top .sp{flex:1}
@@ -1717,7 +1717,7 @@ function openQuiz(q){
 function quizCard(body,k){
   const its=D.quiz.items;const it=its[k];body.textContent='';
   const spans=(D.qspans||[]).filter(s=>s.q===it.q);const nb=items('blanks').filter(b=>b.q===it.q);
-  const ans=el('div',{hidden:true,style:'display:grid;gap:8px'},el('b',{style:'font-size:13px'},'해설 원본'),...it.ans.map((_,j)=>qImg(it,'ans',j)));
+  const ans=el('div',{hidden:true,style:'display:grid;gap:8px;grid-template-columns:minmax(0,1fr)'},el('b',{style:'font-size:13px'},'해설 원본'),...it.ans.map((_,j)=>qImg(it,'ans',j)));
   const go=sp=>{$('#sheet').hidden=true;BQ=it.q;renderAll();jumpTo(sp.p,Math.max(0,sp.y-.02));updateSub()};
   const judgeQ=v=>{const r=U.qres[it.key]||{n:0,hist:[]};r.n++;r.last=v;r.d=today();r.hist=(r.hist||[]).concat([v]).slice(-20);U.qres[it.key]=r;saveU();
     if(k+1<its.length){quizCard(body,k+1)}else{toast('마지막 문항입니다');openQuiz()}};
