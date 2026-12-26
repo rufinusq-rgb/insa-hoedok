@@ -2076,7 +2076,11 @@ async function loadRounds(){
       for(const sp of X.qspans||[]){const r=RO[sp.rk];if(!r)continue;M.qspans=M.qspans||[];M.qspans.push({...sp,p:sp.p+r.start,q:QP(sp.q,sp.qr)})}
       if(Array.isArray(X.struct))for(const g of X.struct){M.struct=M.struct||[];M.struct.push({...g,dir:'quiz/'+pid+'/'})}
       /* 목차 글자 고침(OCR 오류): 교재 묶음을 다시 넣지 않고 추가 파일로 고친다. old가 맞을 때만 바꾼다 */
-      for(const f of X.headfix||[]){const id=(f.rk===LEG?'':f.rk+':')+f.id;const h=M.heads.find(h=>h.id===id);if(h&&(!f.old||h.t===f.old))h.t=f.t}}
+      for(const f of X.headfix||[]){const id=(f.rk===LEG?'':f.rk+':')+f.id;const h=M.heads.find(h=>h.id===id);if(h&&(!f.old||h.t===f.old))h.t=f.t}
+      /* 강사 두문자(추가 파일): 글자 칸 t·풀이 조각 ans마다 편(rk)과 편 안 쪽(p)을 적어 둔다. 편이 기기에 없으면 그 두문자는 건너뛴다 */
+      for(const d of X.dumunja||[]){const cv=x=>{const r=RO[x.rk];if(!r||x.p>=r.n)return null;const y={...x,p:x.p+r.start};delete y.rk;return y};
+        const t=(d.t||[]).map(cv);if(t.length<2||t.some(x=>!x)||M.dumunja.some(m=>m.id===d.id))continue;
+        const y={...d,p:t[0].p,t,ans:(d.ans||[]).map(cv).filter(Boolean)};delete y.rk;delete y.own;delete y.mine;M.dumunja.push(y)}}
   }catch(e){console.warn('patches',e)}
   const f=M.rounds[0],l=M.rounds[M.rounds.length-1];
   M.title=M.rounds.length>1?f.part+'~'+l.part:f.title;if(M.quiz&&M.rounds.length>1)M.quiz.title='쪽지시험';
