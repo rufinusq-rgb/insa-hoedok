@@ -226,7 +226,21 @@ $('#go').addEventListener('click', async () => {
   location.href = 'app.html';
 });
 
+/* 앱에 같이 실어 보내는 추가 파일(문제 그림 없는 작은 것만): 기기에 없으면 저절로 넣는다. 사용자가 zip을 따로 넣을 필요 없음 */
+const BUILTIN = ['fix3', 'dmbhs'];
+async function builtinPatches(){
+  try{
+    const have = await Content.patches(); const c = await caches.open(CFG.CONTENT_CACHE); let n = 0;
+    for(const id of BUILTIN){ if(have.includes(id)) continue;
+      const res = await fetch('builtin/' + id + '.json', {cache:'no-cache'}); if(!res.ok) continue;
+      const txt = await res.text(); const X = JSON.parse(txt); if(X.id !== id) continue;
+      await c.put(new URL('data/quiz/' + id + '.json', location.href).href, new Response(txt, {headers:{'Content-Type':'application/json'}})); n++; }
+    if(n) log('새 자료 ' + n + '개를 저절로 넣었습니다 (목차 고침·강사 두문자).');
+    return n;
+  }catch(e){ console.warn('builtin', e); return 0; }
+}
 (async () => {
+  await builtinPatches();
   const {d, c} = await refreshAll();
   // 매일 쓸 때: 교재가 있고 드라이브 연결이 살아 있으면 최신 기록만 확인하고 바로 연다
   if(c && d && !pendingBackup && !location.hash.includes('stay')){
