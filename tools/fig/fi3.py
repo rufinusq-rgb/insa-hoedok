@@ -84,4 +84,5 @@ q(170,250,['Quadrant 3 :','Contractual Work Arrangements','- 고용계약 : 계�
 q(470,250,['Quadrant 2 :','Job-Based Employment','- 고용계약 : 외부획득 후 내부화','- 고용관계 : 공생적 관계','- HR 구성형태 : 시장형','Productivity-Based HR Configuration'])
 s.t(150,135,'High',16,B,'end');s.t(150,365,'Low',16,B,'end');s.t(70,250,'Uniqueness',17,R)
 s.t(320,505,'Low',16);s.t(620,505,'High',16);s.t(470,540,'Strategic Value',17,R)
+s.h+=70;y0=s.h-55;s.t(20,y0,'* Value : 해당 인력 또는 직무가 기업의 핵심 전략 목표 달성 및 경쟁 우위 창출에 얼마나 기여하는가',13,B,'start');s.t(20,y0+25,'* Uniqueness / Firm-specific : 해당 인력 또는 직무가 요구하는 지식과 기술이 해당 기업에만 특화되어 있는 정도',13,B,'start')
 s.save('그림90')

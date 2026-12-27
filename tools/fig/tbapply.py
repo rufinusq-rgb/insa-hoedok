@@ -9,6 +9,9 @@ for k,a,b in getattr(fx,'RE',[]):
     if k in A:A[k]=re.sub(a,b,A[k])
 for k in A:
     A[k]=re.sub(r'(>|<br>)(?:- ?· ?|· ?- |· · )',r'\1· ',A[k])
+SRC={'표46':'자료 : Schmidt &amp; Hunter, J. E. (1998), 262-274.','표52':'자료 : 유영만(1995), p.233.'}
+for k,v in SRC.items():
+    if k in A and v not in A[k]:A[k]+=f'<p style="font-size:12px;color:#666;text-align:right">{v}</p>'
 A.update(M)
 json.dump(A,open('/home/claude/fig/tb/final.json','w'),ensure_ascii=False)
 print(len(A),'못 찾은 고침:',miss)

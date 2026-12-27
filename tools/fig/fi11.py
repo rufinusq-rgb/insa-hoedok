@@ -46,7 +46,7 @@ s.t(790,465,'자료 : Seisl, P. (1988). p.43. 수정인용',12,'#666','end')
 s.save('그림269')
 # 그림270·273 인사관리 시스템 모형
 import math
-def hrm(k,top,bot,left,right,bot2=''):
+def hrm(k,top,bot,left,right,bot2='',extra=None):
     s=S(470)
     s.box(250,20,300,40,top,16,r=0,fill='#dbe5f7');s.box(250,75,300,36,'직무관리',15,r=0,fill='#eef2fa')
     s.box(250,125,300,260,'',r=0);s.box(150,75,50,320,left,16,r=0,fill='#dbe5f7');s.box(600,75,50,320,right,16,r=0,fill='#dbe5f7')
@@ -59,6 +59,9 @@ def hrm(k,top,bot,left,right,bot2=''):
     s.ar(400,60,400,73);s.ar(400,111,400,123);s.ar(400,385,400,398)
     s.ar(200,240,248,240);s.t(225,195,'Value\nbased\nHRM',13);s.ar(550,190,598,190);s.t(575,150,'HR\nbased\nHRM',13);s.ar(598,330,552,330);s.t(575,350,'Strategy\nbased\nHRM',13)
     for a,b,c,d in [(248,35,175,70),(552,35,625,70),(175,400,248,425),(625,400,552,425)]:s.ln(a,b,c,d,B,1.6,False,True);s.head(c,d,a,b)
+    if extra:
+        s.h+=30*len(extra)+20
+        for n,t in enumerate(extra):s.t(30,480+n*28,t,13,B,'start')
     s.save(k)
 hrm('그림270','Environment','성 과','V\ni\ns\ni\no\nn','S\nt\nr\na\nt\ne\ng\ny','(OE ; Organizational Effectiveness)')
 hrm('그림273','환경변화','성 과','비\n전','전\n략')
